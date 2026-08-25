@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Centro de Control Estratégico · Reducción del Homicidio · OSCC Barranquilla</title>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,400;0,600;0,800;1,400&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<style>
+:root{
+  --bg:#F4F4F4;--surface:#fff;--card:#fff;
+  --navy:#002855;--cobalt:#0057A8;--cobalt2:#00468A;
+  --gold:#C8A84B;--gold2:#9C7A2E;--gold-bg:rgba(200,168,75,.10);
+  --teal:#0E9F6E;--teal-bg:rgba(14,159,110,.08);--teal-brd:rgba(14,159,110,.25);
+  --orange:#E07A28;--orange-d:#B85C00;--orange-bg:rgba(224,122,40,.08);
+  --accent:#D6534A;--acc-bg:rgba(214,83,74,.08);
+  --border:rgba(0,40,85,.11);--brd2:rgba(0,40,85,.06);
+  --ink:#1C2B3A;--ink2:#3D5568;--ink3:#5A6878;
+  --r:10px;--r2:14px;
+  --sh:0 2px 12px rgba(0,40,85,.06);
+  --font-d:'Fraunces',Georgia,serif;--font-b:'Space Grotesk',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:var(--font-b);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6}
+
+.stripe{height:3px;background:linear-gradient(90deg,var(--cobalt),var(--accent),var(--gold),var(--teal),var(--cobalt));background-size:400% 100%;animation:sA 6s linear infinite;position:fixed;top:0;left:0;right:0;z-index:2001}
+@keyframes sA{0%{background-position:0%}100%{background-position:400%}}
+
+.topbar{background:rgba(255,255,255,.95);backdrop-filter:blur(12px);border-bottom:1px solid var(--border);padding:8px 20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;position:sticky;top:3px;z-index:2000}
+.tb-left{display:flex;align-items:center;gap:12px}
+.tb-logo{background:#fff;border-radius:7px;padding:4px 12px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.tb-logo-name{font-weight:800;font-size:1.1em;color:var(--navy);letter-spacing:.05em}
+.tb-logo-sub{font-size:.5em;font-weight:600;color:var(--cobalt)}
+.tb-title{font-weight:700;color:var(--navy);font-size:.82em;line-height:1.25}
+.tb-title span{display:block;font-weight:400;font-size:.8em;color:var(--ink2)}
+.tb-right{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.tb-badge{padding:3px 10px;border-radius:16px;font-size:.65em;font-weight:700;letter-spacing:.05em;white-space:nowrap}
+.tb-badge.live{background:rgba(14,159,110,.12);border:1px solid rgba(14,159,110,.3);color:var(--teal);animation:pulse 2s infinite}
+.tb-badge.offline{background:var(--acc-bg);border:1px solid rgba(214,83,74,.3);color:var(--accent)}
+.tb-badge.info{background:rgba(0,87,168,.07);border:1px solid rgba(0,87,168,.2);color:var(--cobalt)}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.6}}
+
+.status-bar{background:var(--navy);color:rgba(255,255,255,.7);padding:6px 20px;font-size:.72em;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.status-bar strong{color:rgba(255,255,255,.95)}
+.status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:4px;vertical-align:middle}
+.status-dot.on{background:#0E9F6E;box-shadow:0 0 6px rgba(14,159,110,.6)}
+.status-dot.off{background:#D6534A}
+
+.kpi-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;padding:16px 20px}
+.kpi{background:var(--card);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;box-shadow:var(--sh);text-align:center;position:relative;overflow:hidden}
+.kpi::after{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.kpi.navy::after{background:var(--navy)}.kpi.cobalt::after{background:var(--cobalt)}
+.kpi.gold::after{background:var(--gold)}.kpi.teal::after{background:var(--teal)}
+.kpi.orange::after{background:var(--orange)}.kpi.red::after{background:var(--accent)}
+.kpi-val{font-family:var(--font-d);font-size:1.7em;font-weight:800;line-height:1;margin-bottom:4px}
+.kpi-label{font-size:.66em;font-weight:600;color:var(--ink3);text-transform:uppercase;letter-spacing:.05em}
+
+.tab-nav{display:flex;gap:4px;padding:0 20px;border-bottom:1px solid var(--border);background:var(--surface);overflow-x:auto}
+.tab-btn{padding:10px 18px;font-family:var(--font-b);font-size:.78em;font-weight:600;color:var(--ink3);background:none;border:none;border-bottom:2px solid transparent;cursor:pointer;white-space:nowrap;transition:all .2s}
+.tab-btn:hover{color:var(--cobalt)}
+.tab-btn.active{color:var(--cobalt);border-bottom-color:var(--cobalt)}
+.tab-panel{display:none;padding:16px 20px}
+.tab-panel.active{display:block}
+
+#map{width:100%;height:520px;border-radius:var(--r2);border:1px solid var(--border);z-index:1}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:14px;box-shadow:var(--sh)}
+.card-hd{display:flex;align-items:center;gap:10px;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--brd2)}
+.card-icon{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:1.1em;flex-shrink:0}
+.card-icon.blue{background:rgba(0,87,168,.08)}.card-icon.red{background:var(--acc-bg)}
+.card-icon.green{background:var(--teal-bg)}.card-icon.orange{background:var(--orange-bg)}
+.card-icon.gold{background:var(--gold-bg)}.card-icon.navy{background:rgba(0,40,85,.08)}
+.card-lbl{font-size:.68em;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--ink3)}
+.card-ttl{font-family:var(--font-d);font-size:.95em;font-weight:700;color:var(--ink)}
+
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.grid-map{display:grid;grid-template-columns:280px 1fr;gap:14px}
+
+.tbl-wrap{overflow-x:auto}
+table.rank{width:100%;border-collapse:collapse;font-size:.82em}
+table.rank th{background:var(--navy);color:#fff;padding:8px 10px;text-align:left;font-weight:600;font-size:.78em;text-transform:uppercase;letter-spacing:.05em;white-space:nowrap}
+table.rank td{padding:7px 10px;border-bottom:1px solid var(--brd2)}
+table.rank tr:hover td{background:rgba(0,87,168,.03)}
+.badge{display:inline-block;padding:2px 8px;border-radius:10px;font-size:.75em;font-weight:700}
+.badge.critico{background:var(--acc-bg);color:var(--accent)}
+.badge.alto{background:var(--orange-bg);color:var(--orange-d)}
+.badge.medio{background:var(--gold-bg);color:var(--gold2)}
+.badge.bajo{background:var(--teal-bg);color:var(--teal)}
+.badge.gris{background:var(--brd2);color:var(--ink3)}
+
+.alert-item{display:flex;gap:10px;padding:10px 14px;border-radius:var(--r);margin-bottom:6px;font-size:.82em;align-items:flex-start}
+.alert-item.critica{background:var(--acc-bg);border-left:3px solid var(--accent)}
+.alert-item.alta{background:var(--orange-bg);border-left:3px solid var(--orange)}
+.alert-item.media{background:var(--gold-bg);border-left:3px solid var(--gold)}
+.alert-item.baja{background:var(--teal-bg);border-left:3px solid var(--teal)}
+.alert-icon{font-size:1.1em;flex-shrink:0;margin-top:1px}
+.alert-text{line-height:1.45}
+.alert-text strong{display:block;margin-bottom:2px}
+
+.filter-panel{background:var(--card);border:1px solid var(--border);border-radius:var(--r2);padding:14px;box-shadow:var(--sh)}
+.filter-panel h3{font-family:var(--font-d);font-size:.82em;font-weight:700;color:var(--ink2);margin-bottom:10px;text-transform:uppercase;letter-spacing:.06em}
+.filter-group{margin-bottom:10px}
+.filter-group label{font-size:.75em;font-weight:600;color:var(--ink3);display:block;margin-bottom:3px}
+.filter-group select{width:100%;padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-family:var(--font-b);font-size:.82em;background:var(--surface)}
+.btn-sm{padding:7px 14px;border-radius:6px;font-family:var(--font-b);font-size:.78em;font-weight:600;cursor:pointer;border:none;transition:all .2s}
+.btn-primary{background:var(--cobalt);color:#fff}.btn-primary:hover{background:var(--cobalt2)}
+.btn-outline{background:var(--surface);color:var(--ink2);border:1px solid var(--border)}.btn-outline:hover{border-color:var(--cobalt);color:var(--cobalt)}
+.btn-refresh{background:var(--teal);color:#fff}.btn-refresh:hover{background:#0A7A52}
+
+.chart-container{position:relative;height:260px}
+canvas{max-width:100%}
+
+.pb-wrap{display:flex;align-items:center;gap:6px;min-width:110px}
+.pb-track{flex:1;height:7px;background:var(--brd2);border-radius:4px;overflow:hidden}
+.pb-fill{height:100%;border-radius:4px}
+
+.no-data{text-align:center;padding:60px 20px;color:var(--ink3)}
+.no-data .icon{font-size:3em;margin-bottom:12px;opacity:.4}
+.no-data h3{font-family:var(--font-d);font-size:1.1em;color:var(--ink2);margin-bottom:8px}
+.no-data p{font-size:.88em;max-width:400px;margin:0 auto}
+
+.footer{background:var(--navy);color:rgba(255,255,255,.5);text-align:center;padding:16px 20px;font-size:.7em;line-height:1.8}
+.footer b{color:rgba(255,255,255,.8)}
+
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,40,85,.5);z-index:3000;justify-content:center;align-items:flex-start;padding:40px 20px;overflow-y:auto}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--r2);max-width:760px;width:100%;box-shadow:0 12px 40px rgba(0,40,85,.2);max-height:90vh;overflow-y:auto}
+.modal-header{padding:20px 24px;border-bottom:1px solid var(--brd2);display:flex;justify-content:space-between;align-items:center}
+.modal-header h2{font-family:var(--font-d);font-size:1.1em;font-weight:800;color:var(--navy)}
+.modal-close{background:none;border:none;font-size:1.3em;cursor:pointer;color:var(--ink3);padding:4px 8px;border-radius:6px}
+.modal-close:hover{background:var(--brd2)}
+.modal-body{padding:20px 24px}
+.ficha-row{display:flex;gap:8px;padding:8px 0;border-bottom:1px solid var(--brd2);font-size:.85em}
+.ficha-key{font-weight:600;color:var(--ink2);min-width:170px;flex-shrink:0}
+.ficha-val{color:var(--ink)}
+.ficha-conclusion{background:rgba(0,87,168,.05);border:1px solid rgba(0,87,168,.15);border-radius:var(--r);padding:14px;margin-top:14px;font-size:.88em;line-height:1.6;color:var(--ink2)}
+
+@media(max-width:768px){
+  .grid-2,.grid-3,.grid-map{grid-template-columns:1fr}
+  .kpi-strip{grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px}
+  #map{height:380px}
+  .topbar{padding:6px 12px}
+  .tab-panel{padding:12px}
+}
+</style>
+</head>
+<body>
+
+<div class="stripe"></div>
+
+<div class="topbar">
+  <div class="tb-left">
+    <div class="tb-logo"><span class="tb-logo-name">OSCC</span><span class="tb-logo-sub">Barranquilla</span></div>
+    <div style="width:1px;height:24px;background:rgba(0,40,85,.12)"></div>
+    <div class="tb-title">Centro de Control Estratégico<span>Estrategia Integral para la Reducción del Homicidio · 8 Formularios</span></div>
+  </div>
+  <div class="tb-right">
+    <span class="tb-badge info" id="badge-registros">0 registros</span>
+    <span class="tb-badge live" id="badge-estado">● CONECTANDO...</span>
+    <button class="btn-sm btn-refresh" onclick="refreshData()" title="Actualizar datos">🔄 Actualizar</button>
+  </div>
+</div>
+
+<div class="status-bar">
+  <div><span class="status-dot on" id="status-dot"></span> <strong>REDUCCIÓN DEL HOMICIDIO</strong> — Tablero de Control · 8 Fuentes de Datos</div>
+  <div>Última actualización: <strong id="last-update">—</strong> | Fuente: Google Sheets en vivo</div>
+</div>
+
+<div class="kpi-strip" id="kpi-strip">
+  <div class="kpi navy"><div class="kpi-val" id="k-diag">—</div><div class="kpi-label">Diagnósticos Territoriales</div></div>
+  <div class="kpi cobalt"><div class="kpi-val" id="k-oper">—</div><div class="kpi-label">Operativos Realizados</div></div>
+  <div class="kpi teal"><div class="kpi-val" id="k-act">—</div><div class="kpi-label">Actividades Preventivas</div></div>
+  <div class="kpi gold"><div class="kpi-val" id="k-med">—</div><div class="kpi-label">Mediaciones Registradas</div></div>
+  <div class="kpi red"><div class="kpi-val" id="k-alertRoja">—</div><div class="kpi-label">Alertas Rojas Activas</div></div>
+  <div class="kpi orange"><div class="kpi-val" id="k-irt">—</div><div class="kpi-label">IRT Promedio (0-100)</div></div>
+  <div class="kpi cobalt"><div class="kpi-val" id="k-cumpl">—</div><div class="kpi-label">Cumplimiento Indicadores</div></div>
+  <div class="kpi gold"><div class="kpi-val" id="k-comp">—</div><div class="kpi-label">Compromisos Registrados</div></div>
+</div>
+
+<div class="tab-nav" id="tab-nav">
+  <button class="tab-btn active" data-tab="ejecutivo">📊 Ejecutivo</button>
+  <button class="tab-btn" data-tab="mapa">🗺️ Mapa Territorial</button>
+  <button class="tab-btn" data-tab="analisis">📈 Análisis</button>
+  <button class="tab-btn" data-tab="formularios">📋 Los 8 Formularios</button>
+  <button class="tab-btn" data-tab="alertas">🚨 Alertas</button>
+</div>
+
+<!-- ═══ EJECUTIVO ═══ -->
+<div class="tab-panel active" id="panel-ejecutivo">
+  <div class="grid-2" style="margin-bottom:14px">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon blue">🗺️</div><div><div class="card-lbl">Vista Territorial</div><div class="card-ttl">Riesgo por Localidad</div></div></div>
+      <div id="map-mini" style="height:340px;border-radius:var(--r);border:1px solid var(--border)"></div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-hd"><div class="card-icon red">🚨</div><div><div class="card-lbl">Centro de Alertas</div><div class="card-ttl">Alertas Activas</div></div></div>
+        <div id="alertas-ejecutivo" style="max-height:300px;overflow-y:auto">
+          <div class="no-data"><div class="icon">📡</div><p>Cargando alertas...</p></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon gold">🏆</div><div><div class="card-lbl">Ranking</div><div class="card-ttl">Barrios por Índice de Riesgo Territorial (IRT)</div></div></div>
+      <div class="tbl-wrap" id="ranking-ejecutivo"></div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div class="card-icon blue">📊</div><div><div class="card-lbl">Comparación</div><div class="card-ttl">IRT Promedio por Localidad</div></div></div>
+      <div class="chart-container"><canvas id="chart-localidades"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ MAPA TERRITORIAL ═══ -->
+<div class="tab-panel" id="panel-mapa">
+  <div class="grid-map">
+    <div class="filter-panel">
+      <h3>🔍 Filtros</h3>
+      <div class="filter-group"><label>Localidad</label><select id="f-localidad" onchange="applyFilters()"><option value="">Todas</option><option>Metropolitana</option><option>Norte-Centro Histórico</option><option>Riomar</option><option>Suroccidente</option><option>Suroriente</option></select></div>
+      <div class="filter-group"><label>Nivel de riesgo (IRT)</label><select id="f-irt" onchange="applyFilters()"><option value="">Todos</option><option value="critico">Crítico (80-100)</option><option value="alto">Alto (60-79)</option><option value="medio">Medio (30-59)</option><option value="bajo">Bajo (0-29)</option></select></div>
+      <div style="display:flex;gap:6px;margin-top:12px">
+        <button class="btn-sm btn-primary" onclick="applyFilters()">Aplicar</button>
+        <button class="btn-sm btn-outline" onclick="clearFilters()">Limpiar</button>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--brd2);margin:14px 0">
+      <h3>📊 Resumen Filtrado</h3>
+      <div id="filter-summary" style="font-size:.78em;color:var(--ink3)">—</div>
+      <hr style="border:none;border-top:1px solid var(--brd2);margin:14px 0">
+      <p style="font-size:.72em;color:var(--ink3);line-height:1.6">📍 Los formularios capturan localidad y barrio en texto, sin coordenadas GPS exactas. El mapa agrupa por localidad usando su centro geográfico aproximado.</p>
+    </div>
+    <div>
+      <div id="map" style="height:560px"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ANÁLISIS ═══ -->
+<div class="tab-panel" id="panel-analisis">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon gold">📐</div><div><div class="card-lbl">Metodología</div><div class="card-ttl">Índice de Riesgo Territorial — IRT</div></div></div>
+      <div style="font-size:.82em;color:var(--ink2);line-height:1.7" id="irt-metodologia">
+        <p style="margin-bottom:10px">El IRT combina 7 factores del Diagnóstico Territorial, normalizados a 0–100:</p>
+        <p><strong>Tasa de homicidio</strong> — 30%</p>
+        <p><strong>Presencia de GAO/GDO</strong> — 20%</p>
+        <p><strong>Densidad de expendios SPA</strong> — 10%</p>
+        <p><strong>Cobertura CCTV</strong> (inverso) — 10%</p>
+        <p><strong>Índice de iluminación</strong> (inverso) — 10%</p>
+        <p><strong>Pie de fuerza / 1.000 hab</strong> (inverso) — 10%</p>
+        <p><strong>Índice NBI</strong> — 10%</p>
+        <hr style="border:none;border-top:1px solid var(--brd2);margin:10px 0">
+        <p>🔴 80–100 Crítico · 🟠 60–79 Alto · 🟡 30–59 Medio · 🟢 0–29 Bajo</p>
+        <p style="margin-top:8px">Se usa el diagnóstico más reciente registrado por barrio.</p>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div class="card-icon navy">🏆</div><div><div class="card-lbl">Ranking Completo</div><div class="card-ttl">Todos los Barrios Diagnosticados</div></div></div>
+      <div class="tbl-wrap" id="ranking-completo" style="max-height:600px;overflow-y:auto"></div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon blue">📅</div><div><div class="card-lbl">Evolución</div><div class="card-ttl">Registros por Mes (todas las fuentes)</div></div></div>
+      <div class="chart-container"><canvas id="chart-temporal"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div class="card-icon green">🎯</div><div><div class="card-lbl">Cumplimiento</div><div class="card-ttl">% de Cumplimiento por Indicador</div></div></div>
+      <div class="chart-container" id="wrap-indicadores"><canvas id="chart-indicadores"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ LOS 8 FORMULARIOS ═══ -->
+<div class="tab-panel" id="panel-formularios">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon navy">🚔</div><div><div class="card-lbl">Formulario 2</div><div class="card-ttl">Tipos de Operativo Realizados</div></div></div>
+      <div class="chart-container"><canvas id="chart-tipoOperativo"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div class="card-icon teal">🤝</div><div><div class="card-lbl">Formulario 3</div><div class="card-ttl">Actividades por Eje Estratégico</div></div></div>
+      <div class="chart-container"><canvas id="chart-ejeActividad"></canvas></div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon gold">🕊️</div><div><div class="card-lbl">Formulario 4</div><div class="card-ttl">Mediaciones — Tipo de Conflicto y Resultado</div></div></div>
+      <div class="chart-container"><canvas id="chart-tipoConflicto"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div class="card-icon red">🚨</div><div><div class="card-lbl">Formulario 5</div><div class="card-ttl">Alertas por Nivel y Estado</div></div></div>
+      <div class="chart-container"><canvas id="chart-nivelAlerta"></canvas></div>
+    </div>
+  </div>
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon blue">🏛️</div><div><div class="card-lbl">Formulario 7</div><div class="card-ttl">Reuniones por Tipo</div></div></div>
+      <div class="chart-container"><canvas id="chart-tipoReunion"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hd"><div class="card-icon orange">⭐</div><div><div class="card-lbl">Formulario 8</div><div class="card-ttl">Calificación General por Eje Evaluado</div></div></div>
+      <div class="chart-container" id="wrap-calificaciones"><canvas id="chart-calificaciones"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ ALERTAS ═══ -->
+<div class="tab-panel" id="panel-alertas">
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-hd"><div class="card-icon red">🚨</div><div><div class="card-lbl">Sistema de Alertas</div><div class="card-ttl">Todas las Alertas Activas</div></div></div>
+      <div id="alertas-todas" style="max-height:600px;overflow-y:auto"></div>
+    </div>
+    <div>
+      <div class="card">
+        <div class="card-hd"><div class="card-icon orange">📋</div><div><div class="card-lbl">Decisión</div><div class="card-ttl">Matriz de Acciones Recomendadas</div></div></div>
+        <div class="tbl-wrap" id="matriz-decision"></div>
+      </div>
+      <div class="card">
+        <div class="card-hd"><div class="card-icon blue">📊</div><div><div class="card-lbl">Calidad</div><div class="card-ttl">Registros por Fuente</div></div></div>
+        <div id="calidad-datos" style="font-size:.82em"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-ficha">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="ficha-title">Ficha</h2>
+      <button class="modal-close" onclick="cerrarFicha()">✕</button>
+    </div>
+    <div class="modal-body" id="ficha-body"></div>
+  </div>
+</div>
+
+<div class="footer">
+  <b>Centro de Control Estratégico</b> · OSCC Barranquilla · Estrategia Integral para la Reducción del Homicidio<br>
+  Consultoría Fase 2 · Virtus Global · GESEG
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+// ════════════════════════════════════════════════════════════════
+//  CONFIGURACIÓN
+// ════════════════════════════════════════════════════════════════
+const API_URL = "https://script.google.com/macros/s/AKfycbyrIuQUGIOGDSSylMLN4C8KsGWDWy7JxGomakNEjpWjAipw4mIhprShi6ZDsw3ZTJm6/exec";
+const REFRESH_INTERVAL = 45000;
+
+// Centros geográficos aproximados de las 5 localidades (los formularios
+// capturan localidad/barrio en texto, sin coordenadas GPS).
+const CENTROS_LOCALIDAD = {
+  "Suroriente": [10.9700, -74.7750],
+  "Suroccidente": [10.9870, -74.8080],
+  "Metropolitana": [11.0000, -74.8220],
+  "Norte-Centro Histórico": [10.9720, -74.7870],
+  "Riomar": [11.0120, -74.8220]
+};
+const BAQ_CENTER = [10.9878, -74.7889];
+const BAQ_ZOOM = 12;
+
+let DIAG=[], OPER=[], ACT=[], MED=[], ALE=[], IND=[], REU=[], EVA=[];
+let DIAG_LATEST=[], FILTERED=[];
+let mapMain=null, mapMini=null;
+let charts={};
+let refreshTimer=null;
+let lastTotal=0;
+
+// ════════════════════════════════════════════════════════════════
+//  TABS
+// ════════════════════════════════════════════════════════════════
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('panel-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'mapa' && mapMain) setTimeout(() => mapMain.invalidateSize(), 100);
+  });
+});
+
+// ════════════════════════════════════════════════════════════════
+//  DATA LAYER
+// ════════════════════════════════════════════════════════════════
+async function loadData() {
+  try {
+    const url = API_URL + "?action=getData&t=" + Date.now();
+    const res = await fetch(url);
+    const json = await res.json();
+
+    if (json.status === "ok") {
+      const p = json.porTipo || {};
+      DIAG = (p["Diagnóstico Territorial"] || []);
+      OPER = (p["Registro de Operativos"] || []);
+      ACT  = (p["Actividades Preventivas"] || []);
+      MED  = (p["Mediaciones y Conflictos"] || []);
+      ALE  = (p["Seguimiento a Alertas"] || []);
+      IND  = (p["Seguimiento a Indicadores"] || []);
+      REU  = (p["Reuniones y Comités"] || []);
+      EVA  = (p["Evaluación Periódica"] || []);
+
+      DIAG_LATEST = buildLatestDiagByBarrio(DIAG);
+      FILTERED = [...DIAG_LATEST];
+
+      const total = json.registros || 0;
+      if (lastTotal > 0 && total > lastTotal) showNewRecordNotice(total - lastTotal);
+      lastTotal = total;
+
+      setStatus(true, total);
+      renderAll();
+    } else {
+      setStatus(false, 0);
+    }
+  } catch (err) {
+    console.error("Error cargando datos:", err);
+    setStatus(false, 0);
+  }
+}
+
+// Se queda con el diagnóstico MÁS RECIENTE por cada barrio (localidad+barrio)
+function buildLatestDiagByBarrio(diag) {
+  const porBarrio = {};
+  diag.forEach(r => {
+    const key = (r.localidad||'') + '|' + (r.barrio||'');
+    porBarrio[key] = r; // el último en el arreglo gana (orden cronológico)
+  });
+  return Object.values(porBarrio).map(r => ({
+    localidad: r.localidad || '',
+    barrio: r.barrio || '',
+    fecha_evaluacion: r.fecha_evaluacion || '',
+    tasa_homicidio: parseFloat(r.tasa_homicidio) || 0,
+    presencia_gao: parseFloat(r.presencia_gao) || 0,
+    densidad_spa: parseFloat(r.densidad_spa) || 0,
+    cobertura_cctv: parseFloat(r.cobertura_cctv) || 0,
+    indice_iluminacion: parseFloat(r.indice_iluminacion) || 0,
+    pie_fuerza: parseFloat(r.pie_fuerza) || 0,
+    indice_nbi: parseFloat(r.indice_nbi) || 0,
+    observaciones: r.observaciones || '',
+    irt: 0
+  }));
+}
+
+// ════════════════════════════════════════════════════════════════
+//  IRT — ÍNDICE DE RIESGO TERRITORIAL
+// ════════════════════════════════════════════════════════════════
+function calcularIRT(r) {
+  const d1 = Math.min((r.tasa_homicidio / 60) * 100, 100);          // tasa homicidio, cap 60/100k
+  const d2 = (r.presencia_gao / 4) * 100;                            // 0-4 escala
+  const d3 = Math.min((r.densidad_spa / 20) * 100, 100);             // expendios/km2, cap 20
+  const d4 = 100 - Math.min(r.cobertura_cctv, 100);                  // inverso, ya es %
+  const d5 = ((5 - Math.min(r.indice_iluminacion, 5)) / 5) * 100;    // inverso, escala 1-5
+  const d6 = Math.max(0, (1 - (r.pie_fuerza / 5))) * 100;            // inverso, benchmark 5/1000hab
+  const d7 = Math.min(r.indice_nbi, 100);                            // ya es %, directo
+
+  const irt = d1*0.30 + d2*0.20 + d3*0.10 + d4*0.10 + d5*0.10 + d6*0.10 + d7*0.10;
+  return Math.round(Math.min(irt, 100));
+}
+function irtClass(v){ return v>=80?'critico':v>=60?'alto':v>=30?'medio':'bajo'; }
+function irtLabel(v){ return v>=80?'CRÍTICO':v>=60?'ALTO':v>=30?'MEDIO':'BAJO'; }
+function irtColor(v){ return v>=80?'#D6534A':v>=60?'#E07A28':v>=30?'#C8A84B':'#0E9F6E'; }
+
+// ════════════════════════════════════════════════════════════════
+//  STATUS & UI
+// ════════════════════════════════════════════════════════════════
+function setStatus(online, count) {
+  const dot = document.getElementById('status-dot');
+  const badge = document.getElementById('badge-estado');
+  const badgeReg = document.getElementById('badge-registros');
+  const lastUpd = document.getElementById('last-update');
+  dot.className = 'status-dot ' + (online ? 'on' : 'off');
+  badge.className = 'tb-badge ' + (online ? 'live' : 'offline');
+  badge.textContent = online ? '● DATOS EN VIVO' : '● DESCONECTADO';
+  badgeReg.textContent = count + ' registros (8 fuentes)';
+  lastUpd.textContent = new Date().toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit'});
+}
+
+function showNewRecordNotice(n) {
+  const notice = document.createElement('div');
+  notice.style.cssText = 'position:fixed;bottom:20px;right:20px;background:var(--teal);color:#fff;padding:12px 20px;border-radius:var(--r);font-size:.85em;font-weight:600;box-shadow:0 4px 20px rgba(14,159,110,.4);z-index:5000';
+  notice.textContent = `● ${n} nuevo(s) registro(s) en el sistema`;
+  document.body.appendChild(notice);
+  setTimeout(() => notice.remove(), 5000);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  RENDER ALL
+// ════════════════════════════════════════════════════════════════
+function renderAll() {
+  DIAG_LATEST.forEach(r => r.irt = calcularIRT(r));
+  FILTERED.forEach(r => r.irt = calcularIRT(r));
+
+  renderKPIs();
+  renderMap();
+  renderAlerts();
+  renderRanking();
+  renderCharts();
+  renderCalidad();
+  renderMatriz();
+  renderFilterSummary();
+}
+
+// ════════════════════════════════════════════════════════════════
+//  KPIs
+// ════════════════════════════════════════════════════════════════
+function renderKPIs() {
+  document.getElementById('k-diag').textContent = DIAG.length;
+  document.getElementById('k-oper').textContent = OPER.length;
+  document.getElementById('k-act').textContent = ACT.length;
+  document.getElementById('k-med').textContent = MED.length;
+
+  const alertasRojasActivas = ALE.filter(a => (a.nivel_alerta||'').includes('ROJO') && (a.estado||'') !== 'CERRADA').length;
+  document.getElementById('k-alertRoja').textContent = alertasRojasActivas;
+
+  const irtProm = FILTERED.length ? Math.round(FILTERED.reduce((a,r)=>a+r.irt,0)/FILTERED.length) : 0;
+  document.getElementById('k-irt').textContent = irtProm;
+
+  const indicadoresConMeta = IND.filter(i => parseFloat(i.valor_meta) > 0);
+  const cumplProm = indicadoresConMeta.length
+    ? Math.round(indicadoresConMeta.reduce((a,i)=>a + Math.min((parseFloat(i.valor_real)||0)/parseFloat(i.valor_meta)*100,150), 0) / indicadoresConMeta.length)
+    : 0;
+  document.getElementById('k-cumpl').textContent = cumplProm + '%';
+
+  let totalCompromisos = 0;
+  REU.forEach(r => { if (r.compromisos) totalCompromisos += r.compromisos.split(';').filter(c=>c.trim()).length; });
+  document.getElementById('k-comp').textContent = totalCompromisos;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  MAP — burbujas por localidad (no hay coordenadas exactas de barrio)
+// ════════════════════════════════════════════════════════════════
+function initMaps() {
+  const tiles1 = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {attribution:'©CARTO ©OSM',maxZoom:19});
+  const tiles2 = L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {attribution:'©CARTO ©OSM',maxZoom:19});
+  mapMain = L.map('map', {layers:[tiles1]}).setView(BAQ_CENTER, BAQ_ZOOM);
+  L.control.scale({imperial:false}).addTo(mapMain);
+  mapMini = L.map('map-mini', {layers:[tiles2], zoomControl:false}).setView(BAQ_CENTER, BAQ_ZOOM);
+}
+
+let bubbleLayersMain = [], bubbleLayersMini = [];
+function renderMap() {
+  if (!mapMain) return;
+  bubbleLayersMain.forEach(l => mapMain.removeLayer(l)); bubbleLayersMain = [];
+  bubbleLayersMini.forEach(l => mapMini.removeLayer(l)); bubbleLayersMini = [];
+
+  Object.entries(CENTROS_LOCALIDAD).forEach(([loc, coords]) => {
+    const items = FILTERED.filter(r => r.localidad === loc);
+    if (items.length === 0) return;
+    const irtProm = Math.round(items.reduce((a,r)=>a+r.irt,0)/items.length);
+    const color = irtColor(irtProm);
+    const radius = 18 + (irtProm/100)*24;
+
+    const popup = `<div style="font-family:'Space Grotesk',sans-serif;font-size:13px;max-width:240px">
+      <div style="font-weight:700;color:#002855;margin-bottom:4px">${loc}</div>
+      <div style="display:inline-block;padding:2px 8px;border-radius:10px;font-size:11px;font-weight:700;background:${color}20;color:${color}">IRT ${irtProm} — ${irtLabel(irtProm)}</div>
+      <div style="margin-top:6px;font-size:12px">📋 ${items.length} barrio(s) diagnosticado(s)</div>
+    </div>`;
+
+    const circ = L.circleMarker(coords, {radius, color:'#fff', weight:2, fillColor:color, fillOpacity:.75}).bindPopup(popup);
+    circ.addTo(mapMain); bubbleLayersMain.push(circ);
+    const circMini = L.circleMarker(coords, {radius:radius*0.7, color:'#fff', weight:2, fillColor:color, fillOpacity:.75});
+    circMini.addTo(mapMini); bubbleLayersMini.push(circMini);
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  ALERTS
+// ════════════════════════════════════════════════════════════════
+function generateAlerts() {
+  const alerts = [];
+
+  FILTERED.forEach(r => {
+    if (r.irt >= 80) alerts.push({level:'critica',icon:'🔴',title:`IRT Crítico — ${r.barrio}`,text:`${r.localidad}. IRT ${r.irt}/100 — tasa homicidio ${r.tasa_homicidio}/100k.`});
+  });
+
+  ALE.forEach(a => {
+    if ((a.nivel_alerta||'').includes('ROJO') && (a.estado||'') !== 'CERRADA')
+      alerts.push({level:'critica',icon:'🚨',title:`Alerta Roja Activa — ${a.id_alerta||'—'}`,text:`${a.kri_activado||''}. ${a.territorio||a.localidad||''}. Estado: ${a.estado||'—'}.`});
+    else if ((a.nivel_alerta||'').includes('NARANJA') && (a.estado||'') !== 'CERRADA')
+      alerts.push({level:'alta',icon:'🟠',title:`Alerta Naranja — ${a.id_alerta||'—'}`,text:`${a.kri_activado||''}. Estado: ${a.estado||'—'}.`});
+  });
+
+  MED.forEach(m => {
+    if ((m.nivel_riesgo||'')==='Crítico' || ((m.nivel_riesgo||'')==='Alto' && (m.requiere_seguimiento||'')==='Sí'))
+      alerts.push({level:'alta',icon:'⚖️',title:`Mediación de Riesgo ${m.nivel_riesgo} — ${m.territorio||m.localidad||''}`,text:`Tipo: ${m.tipo_conflicto||'—'}. Resultado: ${m.resultado||'—'}.`});
+  });
+
+  IND.forEach(i => {
+    const meta = parseFloat(i.valor_meta), real = parseFloat(i.valor_real);
+    if (meta > 0 && (real/meta*100) < 60)
+      alerts.push({level:'media',icon:'📉',title:`Bajo Cumplimiento — ${i.indicador||'—'}`,text:`${Math.round(real/meta*100)}% de la meta en el período ${i.periodo||'—'}.`});
+  });
+
+  alerts.sort((a,b)=>{const o={critica:0,alta:1,media:2,baja:3};return (o[a.level]||9)-(o[b.level]||9);});
+  return alerts;
+}
+
+function renderAlerts() {
+  const alerts = generateAlerts();
+  const html = alerts.length === 0
+    ? '<div class="no-data"><div class="icon">✅</div><h3>Sin alertas activas</h3><p>No se detectan situaciones críticas en los datos actuales.</p></div>'
+    : alerts.map(a => `<div class="alert-item ${a.level}"><span class="alert-icon">${a.icon}</span><div class="alert-text"><strong>${a.title}</strong>${a.text}</div></div>`).join('');
+
+  document.getElementById('alertas-ejecutivo').innerHTML = alerts.length > 0 ? alerts.slice(0,5).map(a => `<div class="alert-item ${a.level}"><span class="alert-icon">${a.icon}</span><div class="alert-text"><strong>${a.title}</strong>${a.text}</div></div>`).join('') : '<div style="text-align:center;padding:20px;color:var(--ink3)">✅ Sin alertas</div>';
+  document.getElementById('alertas-todas').innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  RANKING
+// ════════════════════════════════════════════════════════════════
+function renderRanking() {
+  const ranking = [...FILTERED].sort((a,b) => b.irt - a.irt);
+  const makeTable = (data) => {
+    if (data.length === 0) return '<div style="text-align:center;padding:20px;color:var(--ink3);font-size:.85em">Sin diagnósticos registrados</div>';
+    return `<table class="rank"><thead><tr><th>#</th><th>Barrio</th><th>Localidad</th><th>Tasa Hom.</th><th>IRT</th><th>Nivel</th></tr></thead><tbody>${data.map((r,i)=>`<tr><td>${i+1}</td><td><strong>${r.barrio}</strong></td><td style="font-size:.8em">${r.localidad}</td><td>${r.tasa_homicidio}</td><td><div class="pb-wrap"><div class="pb-track"><div class="pb-fill" style="width:${r.irt}%;background:${irtColor(r.irt)}"></div></div><span style="font-weight:700;font-size:.85em">${r.irt}</span></div></td><td><span class="badge ${irtClass(r.irt)}">${irtLabel(r.irt)}</span></td></tr>`).join('')}</tbody></table>`;
+  };
+  document.getElementById('ranking-ejecutivo').innerHTML = makeTable(ranking.slice(0,8));
+  document.getElementById('ranking-completo').innerHTML = makeTable(ranking);
+}
+
+// ════════════════════════════════════════════════════════════════
+//  CHARTS
+// ════════════════════════════════════════════════════════════════
+const CHART_COLORS = {navy:'#002855',cobalt:'#0057A8',gold:'#C8A84B',teal:'#0E9F6E',orange:'#E07A28',red:'#D6534A',ink3:'#5A6878',gris:'#B7BFC9'};
+function destroyChart(id){ if(charts[id]){charts[id].destroy();delete charts[id];} }
+function shortLabel(s,n){ return s.length>n? s.substring(0,n)+'…':s; }
+function countBy(arr, field, limit) {
+  const cats = {};
+  arr.forEach(r => { const k = r[field] || 'Sin especificar'; cats[k]=(cats[k]||0)+1; });
+  const sorted = Object.entries(cats).sort((a,b)=>b[1]-a[1]);
+  return limit ? sorted.slice(0,limit) : sorted;
+}
+
+function renderCharts() {
+  renderChartLocalidades();
+  renderChartTemporal();
+  renderChartIndicadores();
+  renderChartTipoOperativo();
+  renderChartEjeActividad();
+  renderChartTipoConflicto();
+  renderChartNivelAlerta();
+  renderChartTipoReunion();
+  renderChartCalificaciones();
+}
+
+function renderChartLocalidades() {
+  destroyChart('localidades');
+  const locs = Object.keys(CENTROS_LOCALIDAD);
+  const avgs = locs.map(l => {
+    const items = FILTERED.filter(r=>r.localidad===l);
+    return items.length ? Math.round(items.reduce((a,r)=>a+r.irt,0)/items.length) : 0;
+  });
+  charts.localidades = new Chart(document.getElementById('chart-localidades'), {
+    type:'bar', data:{labels:locs.map(l=>shortLabel(l,14)), datasets:[{label:'IRT',data:avgs,backgroundColor:avgs.map(v=>irtColor(v)),borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,max:100}}}
+  });
+}
+
+function renderChartTemporal() {
+  destroyChart('temporal');
+  const byMonth = {};
+  const addAll = (arr, dateField) => arr.forEach(r => {
+    const f = r[dateField]; if (!f) return;
+    const m = f.substring(0,7);
+    byMonth[m] = (byMonth[m]||0)+1;
+  });
+  addAll(DIAG,'fecha_evaluacion'); addAll(OPER,'fecha'); addAll(ACT,'fecha'); addAll(MED,'fecha');
+  addAll(ALE,'fecha_atencion'); addAll(REU,'fecha');
+  const sorted = Object.entries(byMonth).sort((a,b)=>a[0].localeCompare(b[0]));
+  charts.temporal = new Chart(document.getElementById('chart-temporal'), {
+    type:'line', data:{labels:sorted.map(s=>s[0]), datasets:[{label:'Registros',data:sorted.map(s=>s[1]),borderColor:CHART_COLORS.cobalt,backgroundColor:'rgba(0,87,168,.1)',fill:true,tension:.3,pointRadius:4,pointBackgroundColor:CHART_COLORS.cobalt}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}
+  });
+}
+
+function renderChartIndicadores() {
+  destroyChart('indicadores');
+  const data = IND.filter(i => parseFloat(i.valor_meta) > 0).map(i => ({
+    nombre: i.indicador, cumpl: Math.round((parseFloat(i.valor_real)||0)/parseFloat(i.valor_meta)*100)
+  }));
+  document.getElementById('wrap-indicadores').style.height = Math.max(260, data.length*32)+'px';
+  charts.indicadores = new Chart(document.getElementById('chart-indicadores'), {
+    type:'bar', data:{labels:data.map(d=>shortLabel(d.nombre,30)), datasets:[{label:'% Cumplimiento',data:data.map(d=>d.cumpl),backgroundColor:data.map(d=>d.cumpl>=90?CHART_COLORS.teal:d.cumpl>=60?CHART_COLORS.gold:CHART_COLORS.red),borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}
+  });
+}
+
+function renderChartTipoOperativo() {
+  destroyChart('tipoOperativo');
+  const sorted = countBy(OPER,'tipo_operativo',null);
+  charts.tipoOperativo = new Chart(document.getElementById('chart-tipoOperativo'), {
+    type:'doughnut', data:{labels:sorted.map(s=>s[0]), datasets:[{data:sorted.map(s=>s[1]),backgroundColor:[CHART_COLORS.navy,CHART_COLORS.cobalt,CHART_COLORS.teal,CHART_COLORS.gold,CHART_COLORS.orange,CHART_COLORS.red],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10}}}}}
+  });
+}
+
+function renderChartEjeActividad() {
+  destroyChart('ejeActividad');
+  const sorted = countBy(ACT,'eje_estrategico',null);
+  charts.ejeActividad = new Chart(document.getElementById('chart-ejeActividad'), {
+    type:'bar', data:{labels:sorted.map(s=>shortLabel(s[0],20)), datasets:[{label:'Actividades',data:sorted.map(s=>s[1]),backgroundColor:CHART_COLORS.teal,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,ticks:{stepSize:1}}}}
+  });
+}
+
+function renderChartTipoConflicto() {
+  destroyChart('tipoConflicto');
+  const sorted = countBy(MED,'tipo_conflicto',null);
+  charts.tipoConflicto = new Chart(document.getElementById('chart-tipoConflicto'), {
+    type:'doughnut', data:{labels:sorted.map(s=>s[0]), datasets:[{data:sorted.map(s=>s[1]),backgroundColor:[CHART_COLORS.gold,CHART_COLORS.cobalt,CHART_COLORS.teal,CHART_COLORS.orange,CHART_COLORS.red,CHART_COLORS.navy],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:10}}}}}
+  });
+}
+
+function renderChartNivelAlerta() {
+  destroyChart('nivelAlerta');
+  const cats = {'ROJO':0,'NARANJA':0,'AMARILLO':0};
+  ALE.forEach(a => { const n=(a.nivel_alerta||'').replace(/[^A-ZÑ]/g,''); if(cats.hasOwnProperty(n)) cats[n]++; });
+  charts.nivelAlerta = new Chart(document.getElementById('chart-nivelAlerta'), {
+    type:'doughnut', data:{labels:['🔴 Rojo','🟠 Naranja','🟡 Amarillo'], datasets:[{data:Object.values(cats),backgroundColor:[CHART_COLORS.red,CHART_COLORS.orange,CHART_COLORS.gold],borderWidth:0}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{font:{size:11}}}}}
+  });
+}
+
+function renderChartTipoReunion() {
+  destroyChart('tipoReunion');
+  const sorted = countBy(REU,'tipo_reunion',null);
+  charts.tipoReunion = new Chart(document.getElementById('chart-tipoReunion'), {
+    type:'bar', data:{labels:sorted.map(s=>shortLabel(s[0],20)), datasets:[{label:'Reuniones',data:sorted.map(s=>s[1]),backgroundColor:CHART_COLORS.navy,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{stepSize:1}}}}
+  });
+}
+
+function renderChartCalificaciones() {
+  destroyChart('calificaciones');
+  const porEje = {};
+  EVA.forEach(e => {
+    const eje = e.eje_evaluado || 'Sin especificar';
+    const cal = parseFloat(e.calificacion_general) || 0;
+    if (!porEje[eje]) porEje[eje] = [];
+    porEje[eje].push(cal);
+  });
+  const entries = Object.entries(porEje).map(([eje,vals]) => [eje, Math.round((vals.reduce((a,c)=>a+c,0)/vals.length)*10)/10]);
+  document.getElementById('wrap-calificaciones').style.height = Math.max(260, entries.length*34)+'px';
+  charts.calificaciones = new Chart(document.getElementById('chart-calificaciones'), {
+    type:'bar', data:{labels:entries.map(e=>shortLabel(e[0],28)), datasets:[{label:'Calificación (1-5)',data:entries.map(e=>e[1]),backgroundColor:CHART_COLORS.orange,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,indexAxis:'y',plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,max:5}}}
+  });
+}
+
+// ════════════════════════════════════════════════════════════════
+//  CALIDAD DE DATOS
+// ════════════════════════════════════════════════════════════════
+function renderCalidad() {
+  const fuentes = [
+    ['Diagnóstico Territorial', DIAG.length], ['Registro de Operativos', OPER.length],
+    ['Actividades Preventivas', ACT.length], ['Mediaciones y Conflictos', MED.length],
+    ['Seguimiento a Alertas', ALE.length], ['Seguimiento a Indicadores', IND.length],
+    ['Reuniones y Comités', REU.length], ['Evaluación Periódica', EVA.length]
+  ];
+  const total = fuentes.reduce((a,f)=>a+f[1],0);
+  document.getElementById('calidad-datos').innerHTML = fuentes.map(([nombre,n]) =>
+    `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--brd2)"><span>${nombre}</span><strong>${n}</strong></div>`
+  ).join('') + `<div style="margin-top:8px;color:var(--teal);font-weight:600">✓ ${total} registros totales en las 8 fuentes</div>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  MATRIZ DE DECISIÓN
+// ════════════════════════════════════════════════════════════════
+function renderMatriz() {
+  const acciones = [];
+  FILTERED.forEach(r => {
+    if (r.irt >= 80) acciones.push({problema:'IRT Crítico',territorio:r.barrio,nivel:'Crítico',accion:'Priorizar intervención integral (Ejes 1-3)',responsable:'Comité Técnico'});
+  });
+  ALE.forEach(a => {
+    if ((a.nivel_alerta||'').includes('ROJO') && (a.estado||'')!=='CERRADA')
+      acciones.push({problema:'Alerta roja sin cerrar',territorio:a.territorio||a.localidad||'—',nivel:'Crítico',accion:'Escalar a Centro de Análisis Estratégico',responsable:'Centro de Análisis'});
+  });
+  IND.forEach(i => {
+    const meta=parseFloat(i.valor_meta), real=parseFloat(i.valor_real);
+    if (meta>0 && (real/meta*100)<60)
+      acciones.push({problema:'Indicador bajo meta',territorio:i.indicador||'—',nivel:'Alto',accion:'Revisar en Comité Técnico',responsable:'Coordinador de eje'});
+  });
+
+  if (acciones.length===0) { document.getElementById('matriz-decision').innerHTML = '<div style="text-align:center;padding:20px;color:var(--ink3);font-size:.85em">Sin acciones automáticas detectadas</div>'; return; }
+  document.getElementById('matriz-decision').innerHTML = `<div style="max-height:520px;overflow-y:auto"><table class="rank"><thead><tr><th>Problema</th><th>Territorio/Indicador</th><th>Nivel</th><th>Acción</th><th>Responsable</th></tr></thead><tbody>${acciones.map(a=>`<tr><td style="font-size:.8em">${a.problema}</td><td><strong>${a.territorio}</strong></td><td><span class="badge ${a.nivel==='Crítico'?'critico':'alto'}">${a.nivel}</span></td><td style="font-size:.8em">${a.accion}</td><td style="font-size:.78em">${a.responsable}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  FILTERS
+// ════════════════════════════════════════════════════════════════
+function applyFilters() {
+  const fLoc = document.getElementById('f-localidad').value;
+  const fIrt = document.getElementById('f-irt').value;
+  FILTERED = DIAG_LATEST.filter(r => {
+    if (fLoc && r.localidad !== fLoc) return false;
+    if (fIrt && irtClass(r.irt) !== fIrt) return false;
+    return true;
+  });
+  renderAll();
+}
+function clearFilters() {
+  document.querySelectorAll('.filter-panel select').forEach(s=>s.value='');
+  FILTERED = [...DIAG_LATEST];
+  renderAll();
+}
+function renderFilterSummary() {
+  const el = document.getElementById('filter-summary');
+  const irtProm = FILTERED.length ? Math.round(FILTERED.reduce((a,r)=>a+r.irt,0)/FILTERED.length) : 0;
+  el.innerHTML = `<strong>${FILTERED.length}</strong> de ${DIAG_LATEST.length} barrios · IRT prom: <strong>${irtProm}</strong>`;
+}
+
+// ════════════════════════════════════════════════════════════════
+//  REFRESH / INIT
+// ════════════════════════════════════════════════════════════════
+async function refreshData() { await loadData(); applyFilters(); }
+function startAutoRefresh() { if (refreshTimer) clearInterval(refreshTimer); refreshTimer = setInterval(refreshData, REFRESH_INTERVAL); }
+
+document.addEventListener('DOMContentLoaded', async () => {
+  initMaps();
+  await loadData();
+  startAutoRefresh();
+});
+</script>
+</body>
+</html>
